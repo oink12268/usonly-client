@@ -175,6 +175,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       _isAppInForeground = false;
       // 홈버튼으로 백그라운드 전환 시 clear_chat FCM 발송 (본인 기기 배지 소거)
       ApiClient.post(Uri.parse(ApiEndpoints.chatRead)).catchError((_) {});
+      // 입력창이 포커스를 유지한 채 백그라운드로 가면, 복귀 시 OS가 키보드를
+      // 다시 띄우려다 바로 내려버리면서 그 자리에 검은 빈 공간이 남는 문제가 있었음.
+      // 백그라운드 진입 시 포커스를 미리 해제해 복귀 시 키보드가 아예 안 뜨게 함.
+      _focusNode.unfocus();
     }
   }
 
