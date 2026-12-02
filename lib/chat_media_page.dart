@@ -13,6 +13,7 @@ class ChatMediaPage extends StatefulWidget {
 
 class _ChatMediaPageState extends State<ChatMediaPage> {
   final List<String> _imageUrls = [];
+  final List<String?> _createdAts = [];
   final ScrollController _scrollController = ScrollController();
   int _currentPage = 0;
   static const int _pageSize = 30;
@@ -52,13 +53,20 @@ class _ChatMediaPageState extends State<ChatMediaPage> {
       );
       if (response.statusCode == 200) {
         final chats = ApiClient.decodeBody(response) as List;
-        final urls = chats
-            .map((c) => (c['message'] as String).replaceFirst('IMAGE:', ''))
-            .where((url) => url.isNotEmpty)
-            .toList();
+        final urls = <String>[];
+        final createdAts = <String?>[];
+        for (final c in chats) {
+          final url = (c['message'] as String).replaceFirst('IMAGE:', '');
+          if (url.isEmpty) continue;
+          urls.add(url);
+          createdAts.add(
+            c['created_at'] as String? ?? c['createdAt'] as String?,
+          );
+        }
         if (mounted) {
           setState(() {
             _imageUrls.addAll(urls);
+            _createdAts.addAll(createdAts);
             _hasMore = urls.length == _pageSize;
             _currentPage++;
             _isLoading = false;
@@ -66,59 +74,72 @@ class _ChatMediaPageState extends State<ChatMediaPage> {
           });
         }
       } else {
-        if (mounted) setState(() { _isLoading = false; _isLoadingMore = false; });
+        if (mounted)
+          setState(() {
+            _isLoading = false;
+            _isLoadingMore = false;
+          });
       }
     } catch (e) {
       debugPrint('채팅 이미지 로드 실패: $e');
-      if (mounted) setState(() { _isLoading = false; _isLoadingMore = false; });
+      if (mounted)
+        setState(() {
+          _isLoading = false;
+          _isLoadingMore = false;
+        });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('채팅 사진'),
-      ),
+      appBar: AppBar(title: const Text('채팅 사진')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _imageUrls.isEmpty
-              ? const Center(child: Text('아직 공유된 사진이 없어요'))
-              : GridView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(2),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 2,
-                    mainAxisSpacing: 2,
-                  ),
-                  itemCount: _imageUrls.length + (_hasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == _imageUrls.length) {
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: CircularProgressIndicator(),
-                        ),
-                      );
-                    }
-                    final url = _imageUrls[index];
-                    return GestureDetector(
-                      onTap: () => _openFullScreen(context, index),
-                      child: CachedNetworkImage(
-                        imageUrl: url,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => Container(
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest),
-                        errorWidget: (_, __, ___) => Container(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          child: Icon(Icons.broken_image,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        ),
+          ? const Center(child: Text('아직 공유된 사진이 없어요'))
+          : GridView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(2),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 2,
+                mainAxisSpacing: 2,
+              ),
+              itemCount: _imageUrls.length + (_hasMore ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == _imageUrls.length) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+                final url = _imageUrls[index];
+                return GestureDetector(
+                  onTap: () => _openFullScreen(context, index),
+                  child: CachedNetworkImage(
+                    imageUrl: url,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => Container(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                    ),
+                    errorWidget: (_, __, ___) => Container(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
+                      child: Icon(
+                        Icons.broken_image,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -129,6 +150,7 @@ class _ChatMediaPageState extends State<ChatMediaPage> {
         builder: (_) => FullScreenImageView(
           imageUrls: _imageUrls,
           initialIndex: initialIndex,
+          createdAts: _createdAts,
         ),
       ),
     );

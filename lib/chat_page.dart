@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -35,7 +35,8 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, TickerProviderStateMixin {
+class _ChatPageState extends State<ChatPage>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   // 텍스트 입력 및 스크롤 제어기
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -72,11 +73,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   // 페이지네이션 상태
   bool _hasMore = true;
   bool _isLoadingMore = false;
-  bool _hasNewer = false;   // 답장 이동 후 최신 방향으로 더 불러올 메시지 존재 여부
+  bool _hasNewer = false; // 답장 이동 후 최신 방향으로 더 불러올 메시지 존재 여부
   bool _isLoadingNewer = false;
 
   // 채팅 검색 메뉴 표시 상태
   bool _showChatSearchMenu = false;
+
+  // 과거 메시지로 스크롤해 올라갔을 때 "맨 아래로" 버튼 표시 여부
+  bool _showScrollToBottomButton = false;
 
   // 검색 결과에서 이동한 메시지 하이라이트
   int? _highlightedMessageId;
@@ -121,11 +125,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       vsync: this,
       duration: const Duration(milliseconds: 120),
     );
-    _sendScaleAnim = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.35), weight: 40),
-      TweenSequenceItem(tween: Tween(begin: 1.35, end: 0.85), weight: 30),
-      TweenSequenceItem(tween: Tween(begin: 0.85, end: 1.0), weight: 30),
-    ]).animate(CurvedAnimation(parent: _sendAnimController, curve: Curves.easeOut));
+    _sendScaleAnim =
+        TweenSequence<double>([
+          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.35), weight: 40),
+          TweenSequenceItem(tween: Tween(begin: 1.35, end: 0.85), weight: 30),
+          TweenSequenceItem(tween: Tween(begin: 0.85, end: 1.0), weight: 30),
+        ]).animate(
+          CurvedAnimation(parent: _sendAnimController, curve: Curves.easeOut),
+        );
     // 채팅 화면 진입: 포그라운드 알림 억제 + 기존 알림/배지 소거 + 다른 기기 알림 동기화
     FcmService().setChatActive(true);
     FcmService().clearChatNotifications();
@@ -229,7 +236,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     // 검색 결과로 점프하는 동안의 스크롤은 무시 (추가 로딩이 타겟 위치를 밀어냄)
     if (_isJumpingToMessage) return;
     // 맨 위 → 오래된 메시지 로드 (reverse: true 이므로 maxScrollExtent = 화면 맨 위)
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 50 &&
+    if (_scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 50 &&
         _hasMore &&
         !_isLoadingMore) {
       _loadMore();
@@ -240,6 +248,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
         _hasNewer &&
         !_isLoadingNewer) {
       _loadNewer();
+    }
+    // 맨 아래에서 일정 거리 이상 벗어나면 "맨 아래로" 버튼 표시
+    final shouldShow = _scrollController.position.pixels > 400;
+    if (shouldShow != _showScrollToBottomButton) {
+      setState(() => _showScrollToBottomButton = shouldShow);
     }
   }
 
@@ -308,7 +321,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
         // 새로 로드한 메시지의 닉네임 병렬 조회
         final partnerUids = older
             .map((c) => c['writerUid']?.toString() ?? '')
-            .where((uid) => uid.isNotEmpty && uid != widget.uid && !_nicknameCache.containsKey(uid))
+            .where(
+              (uid) =>
+                  uid.isNotEmpty &&
+                  uid != widget.uid &&
+                  !_nicknameCache.containsKey(uid),
+            )
             .toSet();
         if (partnerUids.isNotEmpty) {
           await Future.wait(partnerUids.map((uid) => _getNickname(uid)));
@@ -344,7 +362,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
         final partnerUids = newer
             .map((c) => c['writerUid']?.toString() ?? '')
-            .where((uid) => uid.isNotEmpty && uid != widget.uid && !_nicknameCache.containsKey(uid))
+            .where(
+              (uid) =>
+                  uid.isNotEmpty &&
+                  uid != widget.uid &&
+                  !_nicknameCache.containsKey(uid),
+            )
             .toSet();
         if (partnerUids.isNotEmpty) {
           await Future.wait(partnerUids.map((uid) => _getNickname(uid)));
@@ -353,7 +376,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
         setState(() {
           // 중복 방지 (웹소켓으로 이미 받은 메시지 제외)
           final existingIds = _chats.map((c) => c['id']).toSet();
-          final unique = newer.where((c) => !existingIds.contains(c['id'])).toList();
+          final unique = newer
+              .where((c) => !existingIds.contains(c['id']))
+              .toList();
           _chats = [..._chats, ...unique];
           _hasNewer = newer.length >= 50;
         });
@@ -377,7 +402,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     }
     _isConnecting = true;
     final connectHeaders = await ApiClient.stompHeaders();
-    if (!mounted) { _isConnecting = false; return; }
+    if (!mounted) {
+      _isConnecting = false;
+      return;
+    }
     stompClient = StompClient(
       config: StompConfig(
         url: socketUrl,
@@ -449,8 +477,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
               final editedId = (data['id'] as num).toInt();
               final newMessage = data['message'] as String?;
               if (newMessage == null) return;
-              if (_pendingEditIds.remove(editedId)) return; // 내가 보낸 수정 — 이미 optimistic update 적용됨
-              final idx = _chats.indexWhere((c) => (c['id'] as num?)?.toInt() == editedId);
+              if (_pendingEditIds.remove(editedId))
+                return; // 내가 보낸 수정 — 이미 optimistic update 적용됨
+              final idx = _chats.indexWhere(
+                (c) => (c['id'] as num?)?.toInt() == editedId,
+              );
               if (idx == -1) return;
               setState(() {
                 (_chats[idx] as Map<String, dynamic>)['message'] = newMessage;
@@ -468,18 +499,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
                 // [FIX #6] 중복 메시지 방지: 재연결 시 소켓 중복 수신 차단
                 final newId = newChat['id'];
-                if (newId != null && _chats.any((c) => c['id'] == newId)) return;
+                if (newId != null && _chats.any((c) => c['id'] == newId))
+                  return;
 
                 // 새 메시지 작성자 닉네임 조회
                 final uid = newChat['writerUid']?.toString() ?? '';
-                if (uid.isNotEmpty && uid != widget.uid && !_nicknameCache.containsKey(uid)) {
+                if (uid.isNotEmpty &&
+                    uid != widget.uid &&
+                    !_nicknameCache.containsKey(uid)) {
                   await _getNickname(uid);
                 }
 
                 // 포그라운드일 때만 읽음 처리 (백그라운드에서 호출하면 서버가
                 // clear_chat FCM을 전송해 방금 뜬 알림이 즉시 사라지는 문제 발생)
                 if (uid != widget.uid && _isAppInForeground) {
-                  ApiClient.post(Uri.parse(ApiEndpoints.chatRead)).catchError((_) {});
+                  ApiClient.post(
+                    Uri.parse(ApiEndpoints.chatRead),
+                  ).catchError((_) {});
                 }
 
                 // 화면 갱신: 리스트에 추가하고 스크롤 내리기
@@ -489,7 +525,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
                     final msg = newChat['message']?.toString() ?? '';
                     final idx = _chats.indexWhere(
                       (c) =>
-                          (c['_status'] == 'pending' || c['_status'] == 'failed') &&
+                          (c['_status'] == 'pending' ||
+                              c['_status'] == 'failed') &&
                           c['message']?.toString() == msg &&
                           c['writerUid']?.toString() == uid,
                     );
@@ -552,7 +589,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     if (text.isNotEmpty) {
       _sendTypingEvent(true);
       _typingTimer?.cancel();
-      _typingTimer = Timer(const Duration(seconds: 2), () => _sendTypingEvent(false));
+      _typingTimer = Timer(
+        const Duration(seconds: 2),
+        () => _sendTypingEvent(false),
+      );
     } else {
       _sendTypingEvent(false);
     }
@@ -570,10 +610,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   void _sendMessage() {
     if (_controller.text.isEmpty) return;
 
-    final payload = {
-      'message': _controller.text,
-      'writerUid': widget.uid,
-    };
+    final payload = {'message': _controller.text, 'writerUid': widget.uid};
 
     // 답장 정보가 있으면 같이 보냄
     if (_replyTarget != null) {
@@ -597,7 +634,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       _scrollToBottom();
       _scheduleReconnect();
       // 8초 내 연결 안 되면 실패로 표시
-      _sendFailTimer ??= Timer(const Duration(seconds: 8), _markPendingAsFailed);
+      _sendFailTimer ??= Timer(
+        const Duration(seconds: 8),
+        _markPendingAsFailed,
+      );
       _controller.clear();
       _cancelReply();
       _focusNode.requestFocus();
@@ -611,7 +651,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     _controller.clear(); // 입력창 비우기
     _sendTypingEvent(false); // 타이핑 상태 해제
     _typingTimer?.cancel();
-    _cancelReply();       // 답장 상태 초기화
+    _cancelReply(); // 답장 상태 초기화
     _focusNode.requestFocus(); // 전송 후 포커스 유지
   }
 
@@ -684,7 +724,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
   Future<void> _pickAndUploadMultipleImages() async {
     final ImagePicker picker = ImagePicker();
-    final List<XFile> images = await picker.pickMultiImage(imageQuality: 80, maxWidth: 1200);
+    final List<XFile> images = await picker.pickMultiImage(
+      imageQuality: 80,
+      maxWidth: 1200,
+    );
     if (images.isEmpty) return;
 
     setState(() {
@@ -702,7 +745,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
           Uri.parse(ApiEndpoints.chatImageUpload),
         );
         final bytes = await image.readAsBytes();
-        request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: image.name));
+        request.files.add(
+          http.MultipartFile.fromBytes('file', bytes, filename: image.name),
+        );
 
         var response = await ApiClient.sendMultipart(request);
         if (response.statusCode == 200) {
@@ -713,7 +758,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
           debugPrint("❌ 이미지 업로드 실패: ${response.statusCode}");
           if (failMessage == null) {
             try {
-              final body = jsonDecode(await response.stream.bytesToString()) as Map<String, dynamic>;
+              final body =
+                  jsonDecode(await response.stream.bytesToString())
+                      as Map<String, dynamic>;
               final m = body['message'] as String?;
               if (m != null && m.isNotEmpty) failMessage = m;
             } catch (_) {}
@@ -722,16 +769,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       }
       final fm = failMessage;
       if (fm != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(fm)),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(fm)));
       }
     } catch (e) {
       debugPrint("❌ 이미지 업로드 에러: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('사진 전송 중 오류가 발생했습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('사진 전송 중 오류가 발생했습니다.')));
       }
     } finally {
       setState(() {
@@ -748,7 +793,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
     if (share.type == 'text' && share.text != null) {
       _controller.text = share.text!;
-      _controller.selection = TextSelection.collapsed(offset: share.text!.length);
+      _controller.selection = TextSelection.collapsed(
+        offset: share.text!.length,
+      );
       _focusNode.requestFocus();
     } else if (share.type == 'images' && share.imagePaths != null) {
       _uploadSharedImages(share.imagePaths!);
@@ -770,7 +817,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
             'POST',
             Uri.parse(ApiEndpoints.chatImageUpload),
           );
-          request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+          request.files.add(
+            http.MultipartFile.fromBytes('file', bytes, filename: filename),
+          );
           try {
             response = await ApiClient.sendMultipart(request);
             break;
@@ -791,9 +840,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     } catch (e) {
       debugPrint("공유 이미지 업로드 실패: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('공유 이미지 전송 실패!')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('공유 이미지 전송 실패!')));
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -815,13 +864,17 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     }
 
     if (imageFormat != null) {
-      reader.getFile(imageFormat, (file) async {
-        final bytes = await file.readAll();
-        final ext = imageFormat == Formats.png ? 'png' : 'jpg';
-        await _uploadClipboardImage(bytes, ext);
-      }, onError: (e) {
-        debugPrint('클립보드 이미지 읽기 실패: $e');
-      });
+      reader.getFile(
+        imageFormat,
+        (file) async {
+          final bytes = await file.readAll();
+          final ext = imageFormat == Formats.png ? 'png' : 'jpg';
+          await _uploadClipboardImage(bytes, ext);
+        },
+        onError: (e) {
+          debugPrint('클립보드 이미지 읽기 실패: $e');
+        },
+      );
       return;
     }
 
@@ -830,10 +883,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     if (data?.text != null) {
       final sel = _controller.selection;
       final text = _controller.text;
-      final newText = text.replaceRange(sel.start.clamp(0, text.length), sel.end.clamp(0, text.length), data!.text!);
+      final newText = text.replaceRange(
+        sel.start.clamp(0, text.length),
+        sel.end.clamp(0, text.length),
+        data!.text!,
+      );
       _controller.value = TextEditingValue(
         text: newText,
-        selection: TextSelection.collapsed(offset: sel.start.clamp(0, text.length) + data.text!.length),
+        selection: TextSelection.collapsed(
+          offset: sel.start.clamp(0, text.length) + data.text!.length,
+        ),
       );
     }
   }
@@ -841,9 +900,15 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   Future<void> _uploadClipboardImage(Uint8List bytes, String ext) async {
     setState(() => _isUploadingImage = true);
     try {
-      final filename = 'clipboard_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      final request = http.MultipartRequest('POST', Uri.parse(ApiEndpoints.chatImageUpload));
-      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+      final filename =
+          'clipboard_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse(ApiEndpoints.chatImageUpload),
+      );
+      request.files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: filename),
+      );
       final response = await ApiClient.sendMultipart(request);
       if (response.statusCode == 200) {
         final data = await ApiClient.decodeStreamedBody(response);
@@ -854,9 +919,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     } catch (e) {
       debugPrint('클립보드 이미지 업로드 실패: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('이미지 전송 중 오류가 발생했습니다.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('이미지 전송 중 오류가 발생했습니다.')));
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -865,7 +930,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
   Future<void> _pickAndUploadImage(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source, imageQuality: 80, maxWidth: 1200);
+    final XFile? image = await picker.pickImage(
+      source: source,
+      imageQuality: 80,
+      maxWidth: 1200,
+    );
     if (image == null) return;
 
     setState(() {
@@ -878,7 +947,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
         Uri.parse(ApiEndpoints.chatImageUpload),
       );
       final bytes = await image.readAsBytes();
-      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: image.name));
+      request.files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: image.name),
+      );
 
       var response = await ApiClient.sendMultipart(request);
       if (response.statusCode == 200) {
@@ -889,9 +960,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       }
     } catch (e) {
       debugPrint("❌ 이미지 업로드 실패: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('사진 전송 실패!')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('사진 전송 실패!')));
     } finally {
       setState(() {
         _isUploadingImage = false;
@@ -905,17 +976,25 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
     stompClient!.send(
       destination: '/pub/chat',
-      body: jsonEncode({
-        'message': 'IMAGE:$imageUrl',
-        'writerUid': widget.uid,
-      }),
+      body: jsonEncode({'message': 'IMAGE:$imageUrl', 'writerUid': widget.uid}),
     );
   }
 
   Future<void> _pickAndUploadFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip'],
+      allowedExtensions: [
+        'pdf',
+        'doc',
+        'docx',
+        'xls',
+        'xlsx',
+        'ppt',
+        'pptx',
+        'txt',
+        'csv',
+        'zip',
+      ],
     );
     if (result == null || result.files.isEmpty) return;
     final picked = result.files.first;
@@ -926,8 +1005,13 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       _uploadProgress = '';
     });
     try {
-      var request = http.MultipartRequest('POST', Uri.parse(ApiEndpoints.chatFileUpload));
-      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: picked.name));
+      var request = http.MultipartRequest(
+        'POST',
+        Uri.parse(ApiEndpoints.chatFileUpload),
+      );
+      request.files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: picked.name),
+      );
       var response = await ApiClient.sendMultipart(request);
       if (response.statusCode == 200) {
         final data = await ApiClient.decodeStreamedBody(response);
@@ -935,7 +1019,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('파일 전송 실패!')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('파일 전송 실패!')));
       }
     } finally {
       setState(() {
@@ -948,7 +1034,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   void _sendFileMessage(String fileUrl, String fileName) {
     stompClient?.send(
       destination: '/pub/chat',
-      body: jsonEncode({'message': 'FILE:$fileUrl|||$fileName', 'writerUid': widget.uid}),
+      body: jsonEncode({
+        'message': 'FILE:$fileUrl|||$fileName',
+        'writerUid': widget.uid,
+      }),
     );
   }
 
@@ -980,7 +1069,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
                   Navigator.pop(context);
                   Clipboard.setData(ClipboardData(text: msg));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('복사됐어'), duration: Duration(seconds: 1)),
+                    const SnackBar(
+                      content: Text('복사됐어'),
+                      duration: Duration(seconds: 1),
+                    ),
                   );
                 },
               ),
@@ -1047,7 +1139,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   Future<void> _editMessage(int id, String newText) async {
     final idx = _chats.indexWhere((c) => (c['id'] as num?)?.toInt() == id);
     if (idx == -1) return;
-    final originalMessage = (_chats[idx] as Map<String, dynamic>)['message'] as String?;
+    final originalMessage =
+        (_chats[idx] as Map<String, dynamic>)['message'] as String?;
     _pendingEditIds.add(id);
     setState(() {
       (_chats[idx] as Map<String, dynamic>)['message'] = newText;
@@ -1064,7 +1157,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('메시지 수정에 실패했어'), duration: Duration(seconds: 2)),
+            const SnackBar(
+              content: Text('메시지 수정에 실패했어'),
+              duration: Duration(seconds: 2),
+            ),
           );
         }
       }
@@ -1075,7 +1171,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('메시지 수정에 실패했어'), duration: Duration(seconds: 2)),
+          const SnackBar(
+            content: Text('메시지 수정에 실패했어'),
+            duration: Duration(seconds: 2),
+          ),
         );
       }
     }
@@ -1145,9 +1244,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   void _openWordSearch() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => ChatSearchListPage(uid: widget.uid),
-      ),
+      MaterialPageRoute(builder: (_) => ChatSearchListPage(uid: widget.uid)),
     ).then((result) {
       if (result != null && result is int) {
         _loadAndScrollToMessage(result);
@@ -1174,7 +1271,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
         final allChats = [...older, ...newer];
         final partnerUids = allChats
             .map((c) => c['writerUid']?.toString() ?? '')
-            .where((uid) => uid.isNotEmpty && uid != widget.uid && !_nicknameCache.containsKey(uid))
+            .where(
+              (uid) =>
+                  uid.isNotEmpty &&
+                  uid != widget.uid &&
+                  !_nicknameCache.containsKey(uid),
+            )
             .toSet();
         if (partnerUids.isNotEmpty) {
           await Future.wait(partnerUids.map((uid) => _getNickname(uid)));
@@ -1231,22 +1333,29 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       final position = _scrollController.position;
       final ratio = _chats.isEmpty ? 0.5 : newerCount / _chats.length;
       _scrollController.jumpTo(
-        (position.maxScrollExtent * ratio)
-            .clamp(position.minScrollExtent, position.maxScrollExtent),
+        (position.maxScrollExtent * ratio).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
       );
 
       // 위 jumpTo가 레이아웃에 반영된 다음 프레임에 1차 보정.
       // (같은 프레임에서 바로 재면 position.pixels만 새 값이고 렌더 위치는 아직 옛날
       //  것이라 엉뚱한 오프셋이 나온다)
-      WidgetsBinding.instance.addPostFrameCallback((_) => _centerOnTargetMessage());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _centerOnTargetMessage(),
+      );
 
       final deadline = DateTime.now().add(_targetFocusDuration);
-      _targetCenterTimer = Timer.periodic(const Duration(milliseconds: 80), (timer) {
+      _targetCenterTimer = Timer.periodic(const Duration(milliseconds: 80), (
+        timer,
+      ) {
         if (!mounted ||
             !_scrollController.hasClients ||
             DateTime.now().isAfter(deadline) ||
             // 사용자가 직접 스크롤을 시작했으면 더 이상 끼어들지 않는다
-            _scrollController.position.userScrollDirection != ScrollDirection.idle) {
+            _scrollController.position.userScrollDirection !=
+                ScrollDirection.idle) {
           timer.cancel();
           _targetCenterTimer = null;
           _isJumpingToMessage = false;
@@ -1277,9 +1386,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   void _openCalendarSearch() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => ChatCalendarPage(uid: widget.uid),
-      ),
+      MaterialPageRoute(builder: (_) => ChatCalendarPage(uid: widget.uid)),
     );
   }
 
@@ -1309,17 +1416,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       ),
       builder: (context) => Padding(
         padding: EdgeInsets.only(
-          left: 20, right: 20, top: 20,
+          left: 20,
+          right: 20,
+          top: 20,
           bottom: MediaQuery.of(context).viewInsets.bottom + 20,
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Row(
               children: [
                 Icon(Icons.auto_awesome, size: 20),
                 SizedBox(width: 8),
-                Text('AI 채팅 검색', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(
+                  'AI 채팅 검색',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -1341,7 +1454,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 onPressed: () {
@@ -1361,19 +1476,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
 
   Future<void> _callAiSearch(String query) async {
     // 로딩 다이얼로그
-    unawaited(showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-            SizedBox(width: 16),
-            Text('AI가 채팅을 분석 중...'),
-          ],
+    unawaited(
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              SizedBox(width: 16),
+              Text('AI가 채팅을 분석 중...'),
+            ],
+          ),
         ),
       ),
-    ));
+    );
 
     String? result;
     try {
@@ -1403,7 +1522,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
       builder: (_) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.onSurface, size: 18),
+            Icon(
+              Icons.auto_awesome,
+              color: Theme.of(context).colorScheme.onSurface,
+              size: 18,
+            ),
             const SizedBox(width: 8),
             const Text('AI 검색 결과', style: TextStyle(fontSize: 16)),
           ],
@@ -1414,19 +1537,28 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(query, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface)),
+                child: Text(
+                  query,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               MarkdownBody(
                 data: result,
-                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                  p: const TextStyle(fontSize: 14, height: 1.5),
-                ),
+                styleSheet: MarkdownStyleSheet.fromTheme(
+                  Theme.of(context),
+                ).copyWith(p: const TextStyle(fontSize: 14, height: 1.5)),
               ),
             ],
           ),
@@ -1449,7 +1581,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
             onPressed: () {
               Navigator.pop(context);
               _controller.text = result;
-              _controller.selection = TextSelection.collapsed(offset: result.length);
+              _controller.selection = TextSelection.collapsed(
+                offset: result.length,
+              );
               _focusNode.requestFocus();
             },
           ),
@@ -1489,66 +1623,118 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
               onAiSearch: _showAiSearch,
               onMediaGallery: () {
                 setState(() => _showChatSearchMenu = false);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const ChatMediaPage()));
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ChatMediaPage()),
+                );
               },
               onClose: () => setState(() => _showChatSearchMenu = false),
             ),
 
           // 채팅 리스트 영역
           Expanded(
-            child: GestureDetector(
-              onLongPress: () => setState(() => _showChatSearchMenu = true),
-              child: ListView.builder(
-                controller: _scrollController,
-                reverse: true,
-                // 검색 결과 등에서 특정 메시지로 점프할 때는 인덱스 기반 위치 추정이
-                // 부정확할 수 있어(버블 높이가 제각각) cacheExtent를 크게 잡아
-                // 로드된 메시지 전체가 빌드되도록 해서 ensureVisible이 항상 타겟을 찾도록 한다.
-                cacheExtent: _highlightedMessageId != null ? 20000 : null,
-                padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
-                itemCount: _chats.length + (_isLoadingMore ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (_isLoadingMore && index == _chats.length) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary)),
-                    );
-                  }
-                  final chatIndex = _chats.length - 1 - index;
-                  final chat = _chats[chatIndex];
-                  final String? createdAt = chat['created_at'] ?? chat['createdAt'];
+            child: Stack(
+              children: [
+                GestureDetector(
+                  onLongPress: () => setState(() => _showChatSearchMenu = true),
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    reverse: true,
+                    // 검색 결과 등에서 특정 메시지로 점프할 때는 인덱스 기반 위치 추정이
+                    // 부정확할 수 있어(버블 높이가 제각각) cacheExtent를 크게 잡아
+                    // 로드된 메시지 전체가 빌드되도록 해서 ensureVisible이 항상 타겟을 찾도록 한다.
+                    cacheExtent: _highlightedMessageId != null ? 20000 : null,
+                    padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
+                    itemCount: _chats.length + (_isLoadingMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (_isLoadingMore && index == _chats.length) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        );
+                      }
+                      final chatIndex = _chats.length - 1 - index;
+                      final chat = _chats[chatIndex];
+                      final String? createdAt =
+                          chat['created_at'] ?? chat['createdAt'];
 
-                  bool showDateDivider = false;
-                  if (chatIndex == 0) {
-                    showDateDivider = true;
-                  } else {
-                    final prevChat = _chats[chatIndex - 1];
-                    final prevDate = prevChat['created_at'] ?? prevChat['createdAt'];
-                    showDateDivider = !_isSameDate(createdAt, prevDate);
-                  }
+                      bool showDateDivider = false;
+                      if (chatIndex == 0) {
+                        showDateDivider = true;
+                      } else {
+                        final prevChat = _chats[chatIndex - 1];
+                        final prevDate =
+                            prevChat['created_at'] ?? prevChat['createdAt'];
+                        showDateDivider = !_isSameDate(createdAt, prevDate);
+                      }
 
-                  final isTarget = _highlightedMessageId != null && chat['id'] == _highlightedMessageId;
+                      final isTarget =
+                          _highlightedMessageId != null &&
+                          chat['id'] == _highlightedMessageId;
 
-                  return ChatBubble(
-                    key: ValueKey('chat_${chat['id'] ?? index}'),
-                    chat: Map<String, dynamic>.from(chat),
-                    myUid: widget.uid,
-                    showDateDivider: showDateDivider,
-                    isHighlighted: isTarget,
-                    targetKey: isTarget ? _targetMessageKey : null,
-                    nicknameCache: _nicknameCache,
-                    profileImageCache: _profileImageCache,
-                    allChats: _chats,
-                    onReply: _setReplyTarget,
-                    onLongPress: _showMessageOptions,
-                    onScrollToReply: _loadAndScrollToMessage,
-                    onRetry: chat['_status'] == 'failed'
-                        ? () => _retryFailedMessage(chat)
-                        : null,
-                    couponImageUrls: _couponImageUrls,
-                  );
-                },
-              ),
+                      return ChatBubble(
+                        key: ValueKey('chat_${chat['id'] ?? index}'),
+                        chat: Map<String, dynamic>.from(chat),
+                        myUid: widget.uid,
+                        showDateDivider: showDateDivider,
+                        isHighlighted: isTarget,
+                        targetKey: isTarget ? _targetMessageKey : null,
+                        nicknameCache: _nicknameCache,
+                        profileImageCache: _profileImageCache,
+                        allChats: _chats,
+                        onReply: _setReplyTarget,
+                        onLongPress: _showMessageOptions,
+                        onScrollToReply: _loadAndScrollToMessage,
+                        onRetry: chat['_status'] == 'failed'
+                            ? () => _retryFailedMessage(chat)
+                            : null,
+                        couponImageUrls: _couponImageUrls,
+                      );
+                    },
+                  ),
+                ),
+
+                // 맨 아래로 스크롤 버튼 (과거 메시지 보다가 최신으로 돌아가기)
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: AnimatedOpacity(
+                    opacity: _showScrollToBottomButton ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: IgnorePointer(
+                      ignoring: !_showScrollToBottomButton,
+                      child: GestureDetector(
+                        onTap: _scrollToBottom,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Theme.of(context).colorScheme.surface,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: Theme.of(context).colorScheme.onSurface,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -1561,11 +1747,23 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary)),
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Text(
-                    _uploadProgress.isEmpty ? "전송 중..." : "전송 중... ($_uploadProgress)",
-                    style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                    _uploadProgress.isEmpty
+                        ? "전송 중..."
+                        : "전송 중... ($_uploadProgress)",
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ],
               ),

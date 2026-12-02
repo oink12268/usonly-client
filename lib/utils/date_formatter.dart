@@ -28,6 +28,17 @@ class DateFormatter {
     }
   }
 
+  /// DateTime 문자열 → "YYYY.M.D 오전/오후 H:MM" 포맷 (사진 정보 등 절대 시각 표시용)
+  static String formatFullDateTime(String? dateTime) {
+    if (dateTime == null) return '';
+    try {
+      final dt = DateTime.parse(dateTime);
+      return '${dt.year}.${dt.month}.${dt.day} ${formatTime(dateTime)}';
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// DateTime → "YYYY-MM-DD" 포맷
   static String formatDate(DateTime date) {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
